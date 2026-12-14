@@ -184,6 +184,34 @@ extern unsigned char mnemo_flushAll(void) __sdcccall(1);
 
 /*
 ; ----------------------------------------------------------------
+;	- Disk hook (MNEMO_DISK_HOOK = 1 in mnemosyne-x_config_h.s)
+; ----------------------------------------------------------------
+; The registered routine gets MNEMO_DISK_BEGIN before a disk operation
+; and MNEMO_DISK_END after it, also when the operation fails. The
+; operation goes on only when the routine returns.
+;
+; NOTES:
+;   - Disk access may disable interrupts, depending on the disk driver,
+;	  and they may already be disabled on the call: never wait for one.
+;	  After MNEMO_DISK_END the application decides whether to enable
+;	  them (slot switches disable them too)
+;   - The routine must not call the library nor make far calls, and it
+;	  must be outside 0x4000-0xBFFF. It may change every register but
+;	  the alternate set
+;   - Custom persistence routines that use the disk call
+;	  mnemo_diskBegin and mnemo_diskEnd
+; ----------------------------------------------------------------
+*/
+#define				MNEMO_DISK_END				0
+#define				MNEMO_DISK_BEGIN			1
+typedef void (*MNEMO_DISKHOOK)(unsigned char event) __sdcccall(1);
+extern void mnemo_setDiskHook(MNEMO_DISKHOOK hook) __sdcccall(1);	// 0 = none
+extern void mnemo_diskBegin(void) __sdcccall(1);
+extern void mnemo_diskEnd(void) __sdcccall(1);
+
+
+/*
+; ----------------------------------------------------------------
 ;	- Enable a segment from a Segment Handler in aux page
 ; ----------------------------------------------------------------
 ; INPUTS:

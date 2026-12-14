@@ -49,6 +49,11 @@
 
 ; Flushes all pending, released segments to disk
 .globl _mnemo_flushAll_hook
+.ifne MNEMO_DISK_HOOK
+.globl _mnemo_setDiskHook_hook
+.globl _mnemo_diskBegin_hook
+.globl _mnemo_diskEnd_hook
+.endif
 
 
 ; Enable a segment from a Segment Handler in aux page

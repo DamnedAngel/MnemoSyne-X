@@ -94,6 +94,9 @@ persistCommon_checkFileHandle::
 	jr z,	#persistCommon_fileClosed
 
 persistCommon_wrongFileOpen::
+.ifne MNEMO_DISK_HOOK
+	call	stdDiskBegin
+.endif
 	ld		b, a
 	ld		c, #BDOS_CLOSE
 	push	de
@@ -116,6 +119,9 @@ persistCommon_fileClosed::
 	ld		(hl), e
 
 persistCommon_openFile::
+.ifne MNEMO_DISK_HOOK
+	call	stdDiskBegin
+.endif
 	; file name = the databanks filename (fileNameLength characters) + extension
 	ld		hl, #fileName
 	ld		de, #openName
@@ -186,6 +192,9 @@ persistCommon_storeHandle::
 	ld		(hl), #0
 	ldir
 
+.ifne MNEMO_DISK_HOOK
+	call	stdDiskWrite
+.endif
 	; save index
 	ld		a, (#fileHandle)
 	ld		b, a
@@ -257,6 +266,9 @@ persistCommon_badSegIndex::
 	ret
 	
 persistCommon_saveEntry::
+.ifne MNEMO_DISK_HOOK
+	call	stdDiskWrite
+.endif
 	; point to entry
 	ld		a, (#fileHandle)
 	ld		b, a
@@ -302,6 +314,11 @@ persistCommon_indexWriteFail::
 ;   - All registers, di
 ; ----------------------------------------------------------------
 _standardLoad::
+.ifne MNEMO_DISK_HOOK
+	call	standardLoad_body
+	jp		stdDiskEnd
+standardLoad_body:
+.endif
 	call	persistCommon
 	or		a
 	ret nz
@@ -333,6 +350,9 @@ _standardLoad_readToMainPage::
 	ld		de, #MNEMO_MAIN_SEGPAYLOAD
 
 _standardLoad_doRead::
+.ifne MNEMO_DISK_HOOK
+	call	stdDiskBegin
+.endif
 	ld		hl, #MNEMO_SEGPAYLOAD_SIZE
 	ld		a, (#fileHandle)
 	ld		b, a
@@ -370,6 +390,11 @@ _standardLoad_end::
 ;   - All registers, di
 ; ----------------------------------------------------------------
 _standardSave::
+.ifne MNEMO_DISK_HOOK
+	call	standardSave_body
+	jp		stdDiskEnd
+standardSave_body:
+.endif
 	or		a
 	jr z,	_standardSave_assertReadWrite
 
@@ -401,6 +426,9 @@ _standardSave_assertReadWrite::
 	bit		MNEMO_ERROR_BIT, a
 	ret nz
 
+.ifne MNEMO_DISK_HOOK
+	call	stdDiskBegin
+.endif
 	; first time saving this segment. Go to EOF
 	ld		a, (#fileHandle)
 	ld		b, a
@@ -455,6 +483,9 @@ _standardSave_saveFromMainPage:
 	ld		de, #MNEMO_MAIN_SEGPAYLOAD
 
 _standardSave_doSave::
+.ifne MNEMO_DISK_HOOK
+	call	stdDiskWrite
+.endif
 	ld		hl, #MNEMO_SEGPAYLOAD_SIZE
 	ld		a, (#fileHandle)
 	ld		b, a
@@ -489,10 +520,18 @@ _standardSave_saveIndex::
 ;   - All registers
 ; ----------------------------------------------------------------
 _standardEnsure::
+.ifne MNEMO_DISK_HOOK
+	call	standardEnsure_body
+	jp		stdDiskEnd
+standardEnsure_body:
+.endif
 	ld		a, (#fileHandle)	; 0xff if file not open
 	ld		b, a
 	inc		a
 	ret z					; no file open: A = 0
+.ifne MNEMO_DISK_HOOK
+	call	stdDiskWriteBack
+.endif
 	ld		c, #BDOS_ENSURE
 	call	BDOS_SYSCAL
 	or		a
@@ -515,10 +554,18 @@ _standardEnsure::
 ;   - All registers
 ; ----------------------------------------------------------------
 _standardClose::
+.ifne MNEMO_DISK_HOOK
+	call	standardClose_body
+	jp		stdDiskEnd
+standardClose_body:
+.endif
 	ld		a, (#fileHandle)	; 0xff if file not open
 	ld		b, a
 	inc		a
 	ret z					; no file open: A = 0
+.ifne MNEMO_DISK_HOOK
+	call	stdDiskWriteBack
+.endif
 	ld		c, #BDOS_CLOSE
 	call	BDOS_SYSCAL
 	ld		c, a
@@ -538,6 +585,134 @@ _standardClose::
 	ret
 
 fileHandle::				.db		#0xff
+
+.ifne MNEMO_DISK_HOOK
+; ----------------------------------------------------------------
+; ----------------------- DISK HOOK ------------------------------
+; ----------------------------------------------------------------
+
+; ----------------------------------------------------------------
+;	- Register the routine called around disk operations
+; ----------------------------------------------------------------
+; INPUTS:
+;	- HL: routine (0 = none). It gets A = MNEMO_DISK_BEGIN before the
+;		  operation and A = MNEMO_DISK_END after it
+;
+; CHANGES:
+;   - Nothing
+; ----------------------------------------------------------------
+_mnemo_setDiskHook::
+	ld		(#diskHook), hl
+	ret
+
+; ----------------------------------------------------------------
+;	- Tell the application that the disk is going to be used, and
+;	  that it has been (for custom persistence routines)
+; ----------------------------------------------------------------
+; A second begin before the end, and an end without a begin, do
+; nothing.
+;
+; CHANGES:
+;   - Nothing
+; ----------------------------------------------------------------
+_mnemo_diskBegin::
+	push	af
+	ld		a, (#diskActive)
+	or		a
+	jr nz,	diskBegin_end
+	inc		a						; MNEMO_DISK_BEGIN
+	ld		(#diskActive), a
+	call	diskCallHook
+diskBegin_end:
+	pop		af
+	ret
+
+_mnemo_diskEnd::
+	push	af
+	ld		a, (#diskActive)
+	or		a
+	jr z,	diskEnd_end
+	xor		a						; MNEMO_DISK_END
+	ld		(#diskActive), a
+	call	diskCallHook
+diskEnd_end:
+	pop		af
+	ret
+
+; calls the hook with A, preserving everything but AF
+diskCallHook:
+	push	bc
+	push	de
+	push	hl
+	push	ix
+	push	iy
+	ld		c, a
+	ld		hl, (#diskHook)
+	ld		a, h
+	or		l
+	ld		a, c
+	call nz,	diskCallHL
+	pop		iy
+	pop		ix
+	pop		hl
+	pop		de
+	pop		bc
+	ret
+
+diskCallHL:
+	jp		(hl)
+
+; The library's own begin and end: they do not end an operation that
+; the application has begun. All registers preserved
+stdDiskBegin::
+	push	af
+	ld		a, (#diskActive)
+	or		a
+	jr nz,	stdDiskBegin_end
+	inc		a
+	ld		(#diskOwned), a
+	call	_mnemo_diskBegin
+stdDiskBegin_end:
+	pop		af
+	ret
+
+stdDiskEnd::
+	push	af
+	ld		a, (#diskOwned)
+	or		a
+	jr z,	stdDiskEnd_end
+	xor		a
+	ld		(#diskOwned), a
+	call	_mnemo_diskEnd
+stdDiskEnd_end:
+	pop		af
+	ret
+
+; before a write: the file will have to be written back
+stdDiskWrite:
+	push	af
+	ld		a, #1
+	ld		(#diskDirty), a
+	pop		af
+	jr		stdDiskBegin
+
+; before an ensure or a close: only a written file goes to the disk
+stdDiskWriteBack:
+	push	af
+	ld		a, (#diskDirty)
+	or		a
+	call nz,	stdDiskBegin
+	xor		a
+	ld		(#diskDirty), a
+	pop		af
+	ret
+
+diskHook:					.dw		0
+diskActive:					.db		0
+diskOwned:					.db		0
+diskDirty:					.db		0
+.endif
+
 
 ;   ==================================
 ;   ========== DATA SEGMENT ==========

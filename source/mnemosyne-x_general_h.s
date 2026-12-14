@@ -14,6 +14,14 @@
 MNEMO_PRESERVE_IY					= 0		; configs without it: IY is not preserved
 .endif
 
+.ifndef MNEMO_DISK_HOOK
+MNEMO_DISK_HOOK						= 0		; configs without it: no disk hook
+.endif
+
+; events of the disk hook
+MNEMO_DISK_END							= 0
+MNEMO_DISK_BEGIN						= 1
+
 
 ; ----------------------------------------------------------------
 ;	- Warning codes
