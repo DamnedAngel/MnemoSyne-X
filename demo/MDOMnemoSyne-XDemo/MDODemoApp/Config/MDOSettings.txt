@@ -29,6 +29,9 @@ MDO_HOOK		unsigned char|mnemo_releaseLogSeg|(unsigned char, LOGSEGHANDLER*)		; S
 MDO_HOOK		unsigned char|mnemo_releaseLogSegHL|(unsigned char, LOGSEGHANDLER*)		; ASM ONLY!!!
 MDO_HOOK		unsigned char|mnemo_releaseAll|(unsigned char)
 MDO_HOOK		unsigned char|mnemo_flushAll|(void)
+;	[OPTIONAL] file transfers, when the MDO includes mnemosyne-x_fileio.s
+;MDO_HOOK		unsigned int|mnemo_readFile|(unsigned char, LOGSEGHANDLER*, unsigned int, unsigned int)
+;MDO_HOOK		unsigned int|mnemo_writeFile|(unsigned char, LOGSEGHANDLER*, unsigned int, unsigned int)
 
 MDO_HOOK		void|mnemo_switchAuxPage|(LOGSEGHANDLER*)
 MDO_HOOK		void|mnemo_switchMainPage|(LOGSEGHANDLER*)

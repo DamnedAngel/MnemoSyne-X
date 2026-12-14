@@ -51,12 +51,16 @@ flowchart
                 MS-X_I_H.S["mnemosyne-x_internal_h.s"]:::asmHeader
                 MS-X_SP_H.S["mnemosyne-x_stdpersist_h.s"]:::asmHeader
                 MS-X_D_H.S["mnemosyne-x_dirty_h.s"]:::asmDirtyHeader
+                MS-X_FIO_H.S["mnemosyne-x_fileio_h.s"]:::asmHeader
+                MS-X_FIO_MDO_H.S["mnemosyne-x_fileio_mdo_h.s"]:::asmHeader
+                MS-X_FIO.H["mnemosyne-x_fileio.h"]:::cHeader
             end
 
             MS-X_SP.S["mnemosyne-x_stdpersist.s"]:::asmSource
             MS-X.S["mnemosyne-x.s"]:::asmSource
             MS-X_RM.S["mnemosyne-x_rammapper.s"]:::asmSource
             MS-X_D.S["mnemosyne-x_dirty.s"]:::asmDirtySource
+            MS-X_FIO.S["mnemosyne-x_fileio.s (optional)"]:::asmSource
 
             MS-X_G_H.S --> MS-X_C_H.S
             MS-X_H.S --> MS-X_G_H.S
@@ -70,6 +74,12 @@ flowchart
             MS-X.S --> MS-X_SP_H.S
             
             MS-X_D.S ~~~ Core_Headers
+
+            MS-X_FIO_H.S --> MS-X_G_H.S
+            MS-X_FIO_MDO_H.S --> MS-X_G_H.S
+            MS-X_FIO.S --> MS-X_FIO_H.S
+            MS-X_FIO.S --> MS-X_H.S
+            MS-X_FIO.S --> MS-X_I_H.S
 
         end
 
@@ -172,13 +182,17 @@ add them to **IncludeDirectories.txt**):
 
 .
 
-    #include "mnemosyne-x_h.s"
+    #include "mnemosyne-x.h"
 
 
 
 That's it. Your program is now **MnemoSyne-X** capable.
 
 All these steps are contemplated in the **StaticMnemoSyne-XDemo** bundled in **MnemoSyne-X** package.
+
+To transfer data between files and Logical Segments, also add the
+optional module **source/mnemosyne-x_fileio.s** and its headers (see
+[File Transfers](#file-transfers-an-optional-module)).
 
 **Important: Be sure to keep MnemoSyne-X routines in page 0!**
 
@@ -210,6 +224,9 @@ Configure both projects, as described below:
 	MDO_HOOK		unsigned char|mnemo_releaseLogSegHL|(unsigned char, LOGSEGHANDLER*)		; ASM ONLY!!!
 	MDO_HOOK		void|mnemo_releaseAll|(unsigned char)
 	MDO_HOOK		unsigned char|mnemo_flushAll|(void)
+	; optional: only if the MDO includes mnemosyne-x_fileio.s (see File Transfers)
+	MDO_HOOK		unsigned int|mnemo_readFile|(unsigned char, LOGSEGHANDLER*, unsigned int, unsigned int)
+	MDO_HOOK		unsigned int|mnemo_writeFile|(unsigned char, LOGSEGHANDLER*, unsigned int, unsigned int)
 
 	MDO_HOOK		void|mnemo_switchAuxPage|(LOGSEGHANDLER*)
 	MDO_HOOK		void|mnemo_switchMainPage|(LOGSEGHANDLER*)
@@ -343,6 +360,7 @@ What each routine does with the **MAIN** page:
 | **_mnemo_init**, **_mnemo_finalize**, **_mnemo_flushAll** | restored to the user's segment |
 | **_mnemo_activateLogSeg** | the activated segment; undefined after a failure |
 | **_mnemo_releaseLogSeg**, **mnemo_releaseLogSegHL**, **_mnemo_releaseAll** | untouched |
+| **_mnemo_readFile**, **_mnemo_writeFile** | restored to the user's segment |
 | **_mnemo_switchMainPage** | the segment of the handler |
 | **_mnemo_setStdPersistence**, **_mnemo_setPersistence**, the getters | untouched |
 
@@ -880,6 +898,111 @@ At the end, **_mnemo_flushAll** makes sure the buffers of the
 standard persistence's open Databank file are written to disk. There
 is no such final step for custom persistence routines (see
 [_mnemo_setPersistence](#_mnemo_setPersistence)).
+
+
+### _mnemo_readFile
+
+    ; ----------------------------------------------------------------
+    ;	- Reads a file into the payload of an active logical segment
+    ; ----------------------------------------------------------------
+    ; INPUTS:
+    ;	- A: file handle (opened and positioned by the application)
+    ;	- DE: pointer to logical segment handler (of an active segment)
+    ;	- Stack: offset in the segment's payload (0 = first payload byte),
+    ;			 then number of bytes to read (sdcccall(1): the callee
+    ;			 removes them)
+    ;
+    ; OUTPUTS:
+    ;   - A:  0 = Success
+    ;		  MNEMO_ERROR_BADOFFSET = offset beyond the last payload byte
+    ;		  MNEMO_ERROR_SEGNOTACTIVE = the handler does not hold an
+    ;			active segment
+    ;		  MNEMO_ERROR_SEGREADFAIL = the read failed
+    ;	- DE: if A = 0, the number of bytes actually read: the number
+    ;			requested, capped to the last byte of the payload, or less
+    ;			at the end of the file. If A <> 0, 0xFF00 + A
+    ;
+    ; CHANGES:
+    ;   - All registers but IX (and IY if MNEMO_PRESERVE_IY = 1); AUX and
+    ;	  MAIN are restored. The segment header is never touched.
+    ;	  Interrupts may be disabled
+    ; ----------------------------------------------------------------
+
+MSX-DOS cannot read a file into a segment of a secondary mapper.
+**_mnemo_readFile** does it for you: it reads the file into the payload
+of an active logical segment, wherever the segment is, going through the
+buffer segment of the primary mapper when needed.
+
+#### File Transfers: an optional module
+
+**_mnemo_readFile** and **_mnemo_writeFile** are in their own source
+file, **mnemosyne-x_fileio.s**. A program that does not use them does not
+link it and pays nothing for them; one that does adds about 310 bytes of
+code and 17 of data (about 230 and 16 with
+**MNEMO_PRIMARY_MAPPER_ONLY** = 1).
+
+- **Linked with the program**: add **mnemosyne-x_fileio.s** to the
+sources, next to the other library files, and include
+**mnemosyne-x_fileio.h** (C) or **mnemosyne-x_fileio_h.s** (asm).
+- **In an MDO**: uncomment the module in the MDO's *LibrarySources.txt*
+and its two hook implementations in the MDO's *MDOSettings.txt*, and
+declare the two hooks in the application's *MDOSettings.txt*. Asm
+callers include **mnemosyne-x_fileio_mdo_h.s**.
+
+Like the rest of the library, the module must be linked outside the
+**AUX** and **MAIN** pages.
+
+The application opens the file and positions it (MSX-DOS file handle);
+**_mnemo_readFile** reads from the current position and leaves the file
+positioned after the bytes read. The file is not closed.
+
+The bytes go to the segment's payload, starting at *offset*. The
+16-byte segment header is never overwritten: *offset* 0 is the first
+payload byte, and an *offset* beyond the last payload byte fails with
+*MNEMO_ERROR_BADOFFSET*. If *offset* + *count* goes beyond the last
+payload byte, the count is capped to it. The number of bytes actually
+read (fewer than requested at the end of the file; 0 at the end) is
+returned in DE. On a failure, DE is 0xFF00 + the error, so C callers
+can detect it.
+
+The segment must be active (see
+[_mnemo_activateLogSeg](#_mnemo_activateLogSeg)); otherwise the call
+fails with *MNEMO_ERROR_SEGNOTACTIVE*. The check is the one of
+[_mnemo_releaseLogSeg](#_mnemo_releaseLogSeg), so a handler must not be
+used after [_mnemo_releaseAll](#_mnemo_releaseAll) either. Mark the
+segment **MNEMO_SEGMODE_READWRITE** if the data must be persisted
+later. The **MAIN** and **AUX** pages are
+restored when the call returns.
+
+
+### _mnemo_writeFile
+
+    ; ----------------------------------------------------------------
+    ;	- Writes the payload of an active logical segment to a file
+    ; ----------------------------------------------------------------
+    ; INPUTS:
+    ;	- A: file handle (opened and positioned by the application)
+    ;	- DE: pointer to logical segment handler (of an active segment)
+    ;	- Stack: offset in the segment's payload (0 = first payload byte),
+    ;			 then number of bytes to write
+    ;
+    ; OUTPUTS:
+    ;   - A:  0 = Success
+    ;		  MNEMO_ERROR_BADOFFSET, MNEMO_ERROR_SEGNOTACTIVE (see
+    ;		  _mnemo_readFile)
+    ;		  MNEMO_ERROR_SEGWRITEFAIL = the write failed
+    ;	- DE: if A = 0, the number of bytes written: the number requested,
+    ;			capped to the last byte of the payload. If A <> 0, 0xFF00 + A
+    ;
+    ; CHANGES:
+    ;   - Same as _mnemo_readFile
+    ; ----------------------------------------------------------------
+
+The counterpart of [_mnemo_readFile](#_mnemo_readFile): it writes
+*count* bytes of the segment's payload, starting at *offset*, to the
+file, at its current position. The same rules apply (file handled by
+the application, header never accessed, count capped to the last
+payload byte, bytes transferred returned in DE).
 
 
 ### _mnemo_switchAuxPage

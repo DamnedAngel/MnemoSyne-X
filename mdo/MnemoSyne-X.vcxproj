@@ -88,7 +88,11 @@
     <None Include="..\source\mnemosyne-x_rammapper.s" />
     <None Include="..\source\mnemosyne-x_rammapper_h.s" />
     <None Include="..\source\mnemosyne-x_stdpersist_h.s" />
+    <None Include="..\source\mnemosyne-x_fileio_h.s" />
+    <None Include="..\source\mnemosyne-x_fileio_mdo_h.s" />
+    <None Include="..\source\mnemosyne-x_fileio.h" />
     <None Include="..\source\mnemosyne-x_stdpersist.s" />
+    <None Include="..\source\mnemosyne-x_fileio.s" />
     <None Include="Make\make.py" />
     <None Include="Make\symbol.py" />
     <None Include="msxdosovl.s" />
