@@ -14,6 +14,8 @@
 ../source/mnemosyne-x.s
 ../source/mnemosyne-x_rammapper.s
 ../source/mnemosyne-x_stdpersist.s
+;	[OPTIONAL] file transfers (mnemo_readFile / mnemo_writeFile). Uncomment also their hooks in MDOSettings.txt
+;../source/mnemosyne-x_fileio.s
 
 ;../misc/random.s
 ;../misc/printdec.s
