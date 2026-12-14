@@ -16,3 +16,10 @@ MNEMO_PRIMARY_MAPPER_ONLY			= 0									; 1 ignores secondary mappers
 MNEMO_MAX_PHYSICAL_SEGMENTS			= 3072								; 3072 (48Mb) = max. Anything above this will default to 3072
 MNEMO_VERBOSE_MODE					= 1									; 0 = quiet mode; 1 = verbose mode
 MNEMO_PRESERVE_IY					= 0									; 1 = the API routines preserve IY (a little slower and larger)
+
+; ----------------------------------------------------------------
+;	- Far calls (optional module mnemosyne-x_far.s).
+; ----------------------------------------------------------------
+MNEMO_FAR_SAME_PAGE_SUPPORT			= 1									; 1 = the target may be in the page of a caller (restores segments)
+MNEMO_FAR_PRESERVE_ALL				= 0									; 1 = adds mnemo_farAlt, which preserves all registers
+MNEMO_FAR_STACK_DEPTH				= 8									; nested calls that restore a segment (4 bytes each)

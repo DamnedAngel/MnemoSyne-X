@@ -114,6 +114,12 @@
     <None Include="..\source\mnemosyne-x_stdpersist.s">
       <Filter>ASM Source Files</Filter>
     </None>
+    <None Include="..\source\mnemosyne-x_far.s">
+      <Filter>ASM Source Files</Filter>
+    </None>
+    <None Include="..\source\mnemosyne-x_far_mdo.s">
+      <Filter>ASM Source Files</Filter>
+    </None>
     <None Include="..\source\mnemosyne-x_fileio.s">
       <Filter>ASM Source Files</Filter>
     </None>
@@ -136,6 +142,12 @@
       <Filter>ASM Source Files\Misc</Filter>
     </None>
     <None Include="..\source\mnemosyne-x_stdpersist_h.s">
+      <Filter>ASM Header Files</Filter>
+    </None>
+    <None Include="..\source\mnemosyne-x_far_h.s">
+      <Filter>ASM Header Files</Filter>
+    </None>
+    <None Include="..\source\mnemosyne-x_far.h">
       <Filter>ASM Header Files</Filter>
     </None>
     <None Include="..\source\mnemosyne-x_fileio_h.s">

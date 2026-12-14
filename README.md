@@ -54,6 +54,8 @@ flowchart
                 MS-X_FIO_H.S["mnemosyne-x_fileio_h.s"]:::asmHeader
                 MS-X_FIO_MDO_H.S["mnemosyne-x_fileio_mdo_h.s"]:::asmHeader
                 MS-X_FIO.H["mnemosyne-x_fileio.h"]:::cHeader
+                MS-X_FAR_H.S["mnemosyne-x_far_h.s"]:::asmHeader
+                MS-X_FAR.H["mnemosyne-x_far.h"]:::cHeader
             end
 
             MS-X_SP.S["mnemosyne-x_stdpersist.s"]:::asmSource
@@ -61,6 +63,8 @@ flowchart
             MS-X_RM.S["mnemosyne-x_rammapper.s"]:::asmSource
             MS-X_D.S["mnemosyne-x_dirty.s"]:::asmDirtySource
             MS-X_FIO.S["mnemosyne-x_fileio.s (optional)"]:::asmSource
+            MS-X_FAR.S["mnemosyne-x_far.s (optional)"]:::asmSource
+            MS-X_FAR_MDO.S["mnemosyne-x_far_mdo.s (optional)"]:::asmSource
 
             MS-X_G_H.S --> MS-X_C_H.S
             MS-X_H.S --> MS-X_G_H.S
@@ -80,6 +84,10 @@ flowchart
             MS-X_FIO.S --> MS-X_FIO_H.S
             MS-X_FIO.S --> MS-X_H.S
             MS-X_FIO.S --> MS-X_I_H.S
+
+            MS-X_FAR_H.S --> MS-X_G_H.S
+            MS-X_FAR.S --> MS-X_FAR_H.S
+            MS-X_FAR_MDO.S --> MS-X_FAR.S
 
         end
 
@@ -193,6 +201,8 @@ All these steps are contemplated in the **StaticMnemoSyne-XDemo** bundled in **M
 To transfer data between files and Logical Segments, also add the
 optional module **source/mnemosyne-x_fileio.s** and its headers (see
 [File Transfers](#file-transfers-an-optional-module)).
+For far calls, add **source/mnemosyne-x_far.s** (see
+[Far Calls](#far-calls-an-optional-module)).
 
 **Important: Be sure to keep MnemoSyne-X routines in page 0!**
 
@@ -1005,6 +1015,108 @@ the application, header never accessed, count capped to the last
 payload byte, bytes transferred returned in DE).
 
 
+### Far Calls: an optional module
+
+A far call runs a routine that lives in a Logical Segment, like the
+BIOS CALSLT does for slots. The segment does not need to be active, and
+the call is written like a direct one.
+
+```c
+#include "mnemosyne-x_far.h"
+
+MNEMO_FARSEG(gfxSeg, MNEMO_SEG_GFX, MNEMO_SEGMODE_READ);    // far handler
+MNEMO_FAR_FUNC(unsigned int, drawSprite, (unsigned char id, unsigned int pos), gfxSeg, 0x4010);
+
+// ...
+unsigned int w = farSeg_drawSprite(3, 100);
+if (mnemo_getError()) { /* the target did not run */ }
+```
+
+```asm
+    .include "mnemosyne-x_far_h.s"
+
+    MNEMO_FARSEG    _gfxSeg, 1234, MNEMO_SEGMODE_READ
+    MNEMO_FARFUNC   farSeg_drawSprite, _gfxSeg, 0x4010, drawSpriteFail
+```
+
+#### Adding the module
+- **Linked with MnemoSyne-X**: add **source/mnemosyne-x_far.s**.
+- **With MnemoSyne-X as an MDO**: add **source/mnemosyne-x_far_mdo.s**
+instead, add **source/config** to the include paths (the module must be
+built with the same configuration as the MDO) and declare the hooks of
+*mnemo_activateLogSeg*, *mnemo_getMainPage*, *mnemo_getAuxPage*,
+*mnemo_switchMainPage* and *mnemo_switchAuxPage*.
+
+The module is linked into the application, which pays about 330 bytes
+of code and 44 of data (about 165 and 12 without same-page support).
+MnemoSyne-X itself does not change.
+
+#### Far handlers
+A far handler is a plain *LOGSEGHANDLER* that starts inactive. Define it
+once with **MNEMO_FARSEG** and share it with an ordinary *extern* (a
+parent exports it to its MDOs through *Symbols.txt*). A Logical Segment
+has one handler: a far call through a second one fails with
+*MNEMO_ERROR_SEGALREADYACTIVE*. In C, the initial value needs
+**GLOBALS_INITIALIZER _ON**.
+
+A far call never releases. A segment it activates stays active for the
+next calls until the application releases it with
+*mnemo_releaseLogSeg*; without releases, a later activation can fail
+with *MNEMO_ERROR_NOFREEPHYSSEG*. After *mnemo_releaseAll*, reset the
+far handlers with **MNEMO_FAR_RESET**, or a far call jumps into whatever
+the physical segment holds by then.
+
+#### Stubs
+| C | ASM | Restores the previous segment of the target page |
+|---|---|---|
+| MNEMO_FAR_FUNC, _VOID | MNEMO_FARFUNC | only when the immediate caller is in that page |
+| MNEMO_FAR_FUNC_RESTORE, _RESTORE_VOID | MNEMO_FARFUNC_RESTORE | whenever the call changes the mapping |
+
+The target is at any address of page 1 or 2, whichever of them is MAIN
+or AUX. The C templates generate *farSeg_name* and its fail function
+*farFail_name*; use each in one C file and declare the stub *extern* in
+the others. An ASM stub takes a fail routine with the signature of the
+target (optional when the target takes no arguments on the stack).
+
+A plain stub only sees its immediate caller. Use a **_RESTORE** stub
+whenever an outer caller may be in the target page. For example, code in
+a segment of page 1 calls into page 2, and that code far calls another
+segment of page 1: without restoring, the first segment is no longer
+there when it is returned to.
+
+With **MNEMO_FAR_PRESERVE_ALL** = 1, the ASM macros *MNEMO_FARFUNC_ALT*
+and *MNEMO_FARFUNC_ALT_RESTORE* preserve every register: BC, IY, flags
+and the alternate set too. Without them a far call preserves what a C
+function call does (A, DE, HL, IX, the stack arguments and the return
+values; IY with *MNEMO_PRESERVE_IY*), so use the _ALT ones for targets
+that take or return values in BC or in flags.
+
+#### Errors
+A failed call does not run the target, and its return value is
+meaningless. **mnemo_getError** returns the error of the first failed
+call since it was last read, and clears it (0 = none): an error of
+*mnemo_activateLogSeg*, or *MNEMO_ERROR_FARSTACKOVERFLOW* when more
+than **MNEMO_FAR_STACK_DEPTH** restoring calls are nested. Check it
+after every call whose result matters, or after a batch of them.
+
+#### Rules
+- The module, the far handlers and the CPU stack must be outside
+0x4000-0xBFFF.
+- Pointers given to the target (IX, IY and the hidden pointer of a
+returned structure included) must not point into the page being
+switched.
+- A far call may leave the target page switched. A pointer to a stub is
+only useful where the stub is mapped.
+- Code running in MAIN must not call *mnemo_activateLogSeg* or
+*mnemo_switchMainPage*; code in AUX must not call
+*mnemo_switchAuxPage*.
+- No far calls from interrupt routines or from load and save hooks.
+- An abort that skips the returns of restoring calls (*longjmp* and the
+like) leaves their entries in the side stack: call
+**mnemo_farStackReset** afterwards. It does not restore the pages.
+- The target gets the interrupt state of the caller, and the caller gets
+the state the target left.
+
 ### _mnemo_switchAuxPage
 
     ; ----------------------------------------------------------------
@@ -1228,6 +1340,18 @@ for the number of physical segments available to the Virtual Memory
 system, this can be configured in **MNEMO_MAX_PHYSICAL_SEGMENTS**.
 The possible values for this setting is from 1 to 3072 (that is,
 48Mbytes max of physical RAM).
+
+### MNEMO_FAR_SAME_PAGE_SUPPORT
+1 (default) = the target of a [far call](#far-calls-an-optional-module)
+may be in the page of a caller. With 0 the code that restores segments
+and the _RESTORE stubs are not built.
+
+### MNEMO_FAR_PRESERVE_ALL
+1 = adds the far calls that preserve every register. Default 0.
+
+### MNEMO_FAR_STACK_DEPTH
+Number of nested far calls that restore a segment (4 bytes each).
+Default 8.
 
 ### MNEMO_PRESERVE_IY
 By default **MnemoSyne-X** may return with the IY register changed:
