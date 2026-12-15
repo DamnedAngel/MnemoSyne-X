@@ -36,6 +36,10 @@ MDO_HOOK_IMPLEMENTATION			mnemo_releaseLogSeg				_mnemo_releaseLogSeg		; logSegH
 MDO_HOOK_IMPLEMENTATION			mnemo_releaseLogSegHL			mnemo_releaseLogSegHL		; logSegHandler in HL (ASM only!)
 MDO_HOOK_IMPLEMENTATION			mnemo_releaseAll				_mnemo_releaseAll
 MDO_HOOK_IMPLEMENTATION			mnemo_flushAll					_mnemo_flushAll
+;	[OPTIONAL] disk hook: uncomment with MNEMO_DISK_HOOK = 1
+;MDO_HOOK_IMPLEMENTATION		mnemo_setDiskHook				_mnemo_setDiskHook
+;MDO_HOOK_IMPLEMENTATION		mnemo_diskBegin					_mnemo_diskBegin
+;MDO_HOOK_IMPLEMENTATION		mnemo_diskEnd					_mnemo_diskEnd
 ;	[OPTIONAL] file transfers: uncomment also mnemosyne-x_fileio.s in LibrarySources.txt
 ;MDO_HOOK_IMPLEMENTATION		mnemo_readFile					_mnemo_readFile
 ;MDO_HOOK_IMPLEMENTATION		mnemo_writeFile					_mnemo_writeFile

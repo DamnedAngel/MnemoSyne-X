@@ -194,6 +194,14 @@
 .globl _mnemo_flushAll
 
 
+; only with MNEMO_DISK_HOOK = 1
+.ifne MNEMO_DISK_HOOK
+.globl _mnemo_setDiskHook
+.globl _mnemo_diskBegin
+.globl _mnemo_diskEnd
+.endif
+
+
 ; ----------------------------------------------------------------
 ;	- Enable a segment from a Segment Handler in aux page
 ; ----------------------------------------------------------------

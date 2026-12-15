@@ -72,3 +72,9 @@
 ;   - All registers
 ; ----------------------------------------------------------------
 .globl _standardClose
+
+
+.ifne MNEMO_DISK_HOOK
+.globl stdDiskBegin
+.globl stdDiskEnd
+.endif

@@ -22,6 +22,10 @@
 
 .EOF					.equ	0xC7		; MSX-DOS2: end of file
 
+.ifne MNEMO_DISK_HOOK
+.globl		stdDiskBegin
+.globl		stdDiskEnd
+.endif
 .globl		segTableSegment
 .globl		afterSegTable
 
@@ -139,9 +143,15 @@ fio_direct:
 	ld		de, (#fio_mainAddr)
 
 fio_dos:
+.ifne MNEMO_DISK_HOOK
+	call	stdDiskBegin
+.endif
 	ld		hl, (#fio_count)
 	ld		bc, (#fio_func)
 	call	BDOS_SYSCAL				; A = error, HL = bytes
+.ifne MNEMO_DISK_HOOK
+	call	stdDiskEnd
+.endif
 	ld		c, a
 	ld		a, (#fio_func)
 	cp		#BDOS_WRITE

@@ -1117,6 +1117,57 @@ like) leaves their entries in the side stack: call
 - The target gets the interrupt state of the caller, and the caller gets
 the state the target left.
 
+### Disk Hook
+
+The disk is slow, and its driver may disable interrupts. With
+**MNEMO_DISK_HOOK** = 1 the application registers a routine that is
+told about it, to mute music, turn off line interrupts or show a
+loading sign:
+
+```c
+void onDisk(unsigned char event) __sdcccall(1) {
+    if (event == MNEMO_DISK_BEGIN) muteMusic();
+    else resumeMusic();
+}
+
+mnemo_setDiskHook(onDisk);    // 0 removes it
+```
+
+The routine gets **MNEMO_DISK_BEGIN** (1) before a disk operation and
+**MNEMO_DISK_END** (0) after it, also when the operation fails, with the
+value in A. The operation goes on only when the routine returns. It is
+not called for **TEMP** or cached segments, nor while no Databank file
+is open. An activation that saves a segment and then loads another one
+calls it for each. A flush or a finalize with an open Databank file
+calls it even with nothing to write: MSX-DOS may then write other
+pending data, such as that of the application's own files.
+
+- Interrupts may already be disabled when it is called: never wait for
+one. After **MNEMO_DISK_END** the application decides whether to enable
+them (slot switches disable them too).
+- It must not call the library nor make far calls, and it must be
+outside 0x4000-0xBFFF. It may change every register but the alternate
+set.
+- It covers the standard persistence and
+[_mnemo_readFile](#_mnemo_readFile) / [_mnemo_writeFile](#_mnemo_writeFile).
+Custom persistence routines that use the disk call
+**mnemo_diskBegin** and **mnemo_diskEnd**.
+- If the user answers *Abort* to a disk error, MSX-DOS ends the program
+and **MNEMO_DISK_END** does not come. An application that needs it calls
+**mnemo_diskEnd** from its abort routine (BDOS function *DEFAB*); it
+does nothing when no operation is in progress.
+- In an MDO, uncomment the three hook implementations in the MDO's
+*MDOSettings.txt* and declare them in the application's:
+
+.
+
+	MDO_HOOK		void|mnemo_setDiskHook|(unsigned int)
+	MDO_HOOK		void|mnemo_diskBegin|(void)
+	MDO_HOOK		void|mnemo_diskEnd|(void)
+
+Through the hook, the routine is passed as a number:
+**mnemo_setDiskHook_hook((unsigned int) onDisk)**.
+
 ### _mnemo_switchAuxPage
 
     ; ----------------------------------------------------------------
@@ -1352,6 +1403,9 @@ and the _RESTORE stubs are not built.
 ### MNEMO_FAR_STACK_DEPTH
 Number of nested far calls that restore a segment (4 bytes each).
 Default 8.
+
+### MNEMO_DISK_HOOK
+1 = builds the [disk hook](#disk-hook). Default 0: it costs nothing.
 
 ### MNEMO_PRESERVE_IY
 By default **MnemoSyne-X** may return with the IY register changed:
