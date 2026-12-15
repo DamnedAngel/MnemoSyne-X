@@ -1136,10 +1136,11 @@ mnemo_setDiskHook(onDisk);    // 0 removes it
 The routine gets **MNEMO_DISK_BEGIN** (1) before a disk operation and
 **MNEMO_DISK_END** (0) after it, also when the operation fails, with the
 value in A. The operation goes on only when the routine returns. It is
-called only when the disk is really going to be used: not for **TEMP**
-or cached segments, and not by a flush or a finalize with nothing
-written. An activation that saves a segment and then loads another one
-calls it for each.
+not called for **TEMP** or cached segments, nor while no Databank file
+is open. An activation that saves a segment and then loads another one
+calls it for each. A flush or a finalize with an open Databank file
+calls it even with nothing to write: MSX-DOS may then write other
+pending data, such as that of the application's own files.
 
 - Interrupts may already be disabled when it is called: never wait for
 one. After **MNEMO_DISK_END** the application decides whether to enable
@@ -1151,6 +1152,10 @@ set.
 [_mnemo_readFile](#_mnemo_readFile) / [_mnemo_writeFile](#_mnemo_writeFile).
 Custom persistence routines that use the disk call
 **mnemo_diskBegin** and **mnemo_diskEnd**.
+- If the user answers *Abort* to a disk error, MSX-DOS ends the program
+and **MNEMO_DISK_END** does not come. An application that needs it calls
+**mnemo_diskEnd** from its abort routine (BDOS function *DEFAB*); it
+does nothing when no operation is in progress.
 - In an MDO, uncomment the three hook implementations in the MDO's
 *MDOSettings.txt* and declare them in the application's:
 

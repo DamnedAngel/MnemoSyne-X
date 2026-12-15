@@ -200,6 +200,9 @@ extern unsigned char mnemo_flushAll(void) __sdcccall(1);
 ;	  the alternate set
 ;   - Custom persistence routines that use the disk call
 ;	  mnemo_diskBegin and mnemo_diskEnd
+;   - "Abort" on a disk error ends the program without
+;	  MNEMO_DISK_END. A DOS abort routine (DEFAB) may call
+;	  mnemo_diskEnd
 ; ----------------------------------------------------------------
 */
 #define				MNEMO_DISK_END				0

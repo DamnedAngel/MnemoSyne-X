@@ -193,7 +193,7 @@ persistCommon_storeHandle::
 	ldir
 
 .ifne MNEMO_DISK_HOOK
-	call	stdDiskWrite
+	call	stdDiskBegin
 .endif
 	; save index
 	ld		a, (#fileHandle)
@@ -267,7 +267,7 @@ persistCommon_badSegIndex::
 	
 persistCommon_saveEntry::
 .ifne MNEMO_DISK_HOOK
-	call	stdDiskWrite
+	call	stdDiskBegin
 .endif
 	; point to entry
 	ld		a, (#fileHandle)
@@ -484,7 +484,7 @@ _standardSave_saveFromMainPage:
 
 _standardSave_doSave::
 .ifne MNEMO_DISK_HOOK
-	call	stdDiskWrite
+	call	stdDiskBegin
 .endif
 	ld		hl, #MNEMO_SEGPAYLOAD_SIZE
 	ld		a, (#fileHandle)
@@ -530,7 +530,7 @@ standardEnsure_body:
 	inc		a
 	ret z					; no file open: A = 0
 .ifne MNEMO_DISK_HOOK
-	call	stdDiskWriteBack
+	call	stdDiskBegin
 .endif
 	ld		c, #BDOS_ENSURE
 	call	BDOS_SYSCAL
@@ -564,7 +564,7 @@ standardClose_body:
 	inc		a
 	ret z					; no file open: A = 0
 .ifne MNEMO_DISK_HOOK
-	call	stdDiskWriteBack
+	call	stdDiskBegin
 .endif
 	ld		c, #BDOS_CLOSE
 	call	BDOS_SYSCAL
@@ -688,29 +688,9 @@ stdDiskEnd_end:
 	pop		af
 	ret
 
-; before a write: the file will have to be written back
-stdDiskWrite:
-	push	af
-	ld		a, #1
-	ld		(#diskDirty), a
-	pop		af
-	jr		stdDiskBegin
-
-; before an ensure or a close: only a written file goes to the disk
-stdDiskWriteBack:
-	push	af
-	ld		a, (#diskDirty)
-	or		a
-	call nz,	stdDiskBegin
-	xor		a
-	ld		(#diskDirty), a
-	pop		af
-	ret
-
 diskHook:					.dw		0
 diskActive:					.db		0
 diskOwned:					.db		0
-diskDirty:					.db		0
 .endif
 
 
