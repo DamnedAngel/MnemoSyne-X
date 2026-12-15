@@ -10,6 +10,9 @@
 
 .NOFIL		.equ	0xD7
 
+; longest PROGRAM environment item: drive, '\', 63 characters and the zero
+PROGRAMPATH_SIZE	.equ	67
+
 .globl		_mnemo_switchAuxPage
 .globl		fileName
 .globl		fileNameLength
@@ -122,9 +125,30 @@ persistCommon_openFile::
 .ifne MNEMO_DISK_HOOK
 	call	stdDiskBegin
 .endif
+	; the Databank is in the folder of the program: drive and path of
+	; the PROGRAM environment item, without the program's file name
+	ld		hl, #programItem
+	ld		de, #openName
+	ld		b, #PROGRAMPATH_SIZE
+	ld		c, #BDOS_GENV
+	call	BDOS_SYSCAL
+	ld		de, #openName
+	or		a
+	jr nz,	persistCommon_currentFolder
+	ld		a, (de)
+	or		a
+	jr z,	persistCommon_currentFolder		; no item
+	ld		b, #0							; not a volume name
+	ld		c, #BDOS_PARSE
+	call	BDOS_SYSCAL						; HL = last item of the path
+	ld		de, #openName
+	or		a
+	jr nz,	persistCommon_currentFolder
+	ex		de, hl							; DE = the program's file name
+
+persistCommon_currentFolder::
 	; file name = the databanks filename (fileNameLength characters) + extension
 	ld		hl, #fileName
-	ld		de, #openName
 	ld		a, (#fileNameLength)
 	ld		c, a
 	ld		b, #0
@@ -585,6 +609,7 @@ standardClose_body:
 	ret
 
 fileHandle::				.db		#0xff
+programItem:				.asciz	'PROGRAM'
 
 .ifne MNEMO_DISK_HOOK
 ; ----------------------------------------------------------------
@@ -706,4 +731,4 @@ isSecondaryMapper::			.ds		1
 temp1::						.ds		1
 temp4::						.ds		4
 bankNumber::				.ds		1
-openName::					.ds		8 + 5
+openName::					.ds		PROGRAMPATH_SIZE + 8 + 5

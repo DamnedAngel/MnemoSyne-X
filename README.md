@@ -477,6 +477,14 @@ Each **Databank** file will be named XXXXXXXX._NN, where:
   _mnemo_init (see [_mnemo_init](#_mnemo_init)); and
 - NN is the 0-padded hexadecimal representation of the **Databank** number.
 
+The standard persistence opens and creates **Databanks** in the folder of
+the program, not in the current directory: it takes drive and path from
+the *PROGRAM* environment item of MSX-DOS 2, so the program may be
+started from anywhere, and may change the current drive or directory.
+Without that item, the current directory is used. The folder of the
+program, followed by the **Databank** file name, must fit in an MSX-DOS 2
+path (63 characters after the drive).
+
 The number of the **Databank** in which a given Logical Segment, among the
 64564 possible Logical Segments, will be stored is the Segment Number DIV
 256, or the MSByte of the (16-bit) Segment Number. Segments don't need

@@ -43,7 +43,9 @@ typedef struct {
 ;			true  = Primary mapper only
 ;			(ignored if MNEMO_PRIMARY_MAPPER_ONLY = 1)
 ;	- char*: databanks filename: up to 8 characters; a shorter name
-;			ends at its first space or zero (8 bytes are read)
+;			ends at its first space or zero (8 bytes are read).
+;			The standard persistence looks for the databank files in
+;			the folder of the program (PROGRAM environment item)
 ;
 ; OUTPUTS:
 ;   - unsigned char:  0 = Success
