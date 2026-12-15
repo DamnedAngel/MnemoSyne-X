@@ -21,7 +21,9 @@
 ;			0 = All mappers
 ;			1 = Primary mapper only
 ;	- DE: pointer to a string with the databanks filename: up to 8
-;			characters; a shorter name ends at its first space or zero
+;			characters; a shorter name ends at its first space or zero.
+;			The standard persistence looks for the databank files in
+;			the folder of the program (PROGRAM environment item)
 ;
 ; OUTPUTS:
 ;   - A:  0 = Success
